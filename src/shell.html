@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>云顶山寺 · 晨钟惊鸟</title>
+<style>
+  :root{
+    --ink:#e8eef6; --dim:#9fb0c4; --gold:#e2b96b; --glass:rgba(12,17,26,.62);
+    --line:rgba(226,185,107,.34);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0a0e16;color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #scene.grabbing{cursor:grabbing;}
+  #scene.bell-hover{cursor:pointer;}
+
+  .panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.09);box-shadow:0 10px 40px rgba(0,0,0,.45);}
+
+  /* ---------- title ---------- */
+  #title{position:fixed;top:22px;left:24px;z-index:6;pointer-events:none;
+    padding:14px 20px 13px;border-radius:14px;border:1px solid var(--line);}
+  #title h1{margin:0;font-size:22px;letter-spacing:.24em;font-weight:600;color:#f4e9d2;
+    text-shadow:0 2px 14px rgba(0,0,0,.6);}
+  #title p{margin:6px 0 0;font-size:11.5px;letter-spacing:.3em;color:var(--dim);}
+  #title .rule{margin-top:9px;height:1px;background:linear-gradient(90deg,var(--line),transparent);}
+
+  /* ---------- season switch ---------- */
+  #seasons{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:8;
+    display:flex;gap:8px;padding:7px;border-radius:999px;
+    background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.1);box-shadow:0 12px 44px rgba(0,0,0,.5);}
+  #seasons button{appearance:none;border:0;cursor:pointer;padding:10px 22px;border-radius:999px;
+    font-size:13.5px;letter-spacing:.14em;font-family:inherit;color:var(--dim);
+    background:transparent;transition:background .28s,color .28s,box-shadow .28s;white-space:nowrap;}
+  #seasons button:hover{color:var(--ink);background:rgba(255,255,255,.08);}
+  #seasons button.active{color:#1b1206;background:linear-gradient(180deg,#f0d59a,#d8ac5c);
+    box-shadow:0 4px 18px rgba(216,172,92,.34);font-weight:600;}
+  #seasons .sep{width:1px;align-self:stretch;margin:4px 3px;background:rgba(255,255,255,.12);}
+
+  /* ---------- hints / status ---------- */
+  #hint{position:fixed;left:24px;bottom:26px;z-index:6;padding:9px 15px;border-radius:10px;
+    font-size:11.5px;letter-spacing:.08em;color:var(--dim);background:var(--glass);
+    border:1px solid rgba(255,255,255,.08);pointer-events:none;}
+  #status{position:fixed;right:24px;bottom:26px;z-index:6;display:flex;flex-direction:column;
+    align-items:flex-end;gap:6px;pointer-events:none;}
+  #status .row{display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+    background:var(--glass);border:1px solid rgba(255,255,255,.08);font-size:11.5px;letter-spacing:.1em;color:var(--dim);}
+  #status .dot{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);}
+  #status .row.pulse .dot{animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+
+  /* ---------- cursor tip ---------- */
+  #tip{position:fixed;z-index:9;pointer-events:none;padding:5px 11px;border-radius:8px;
+    font-size:11.5px;letter-spacing:.14em;color:#1b1206;background:linear-gradient(180deg,#f0d59a,#d8ac5c);
+    opacity:0;transform:translate(-50%,-160%) scale(.94);transition:opacity .18s,transform .18s;}
+  #tip.show{opacity:1;transform:translate(-50%,-190%) scale(1);}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 42%,#16202f,#080b11 75%);
+    transition:opacity .7s ease;}
+  .overlay.hidden{opacity:0;pointer-events:none;}
+  .spinner{width:46px;height:46px;border-radius:50%;border:2px solid rgba(226,185,107,.18);
+    border-top-color:var(--gold);animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .load-text{font-size:12.5px;letter-spacing:.34em;color:var(--dim);}
+  #fatal .panel{padding:26px 30px;border-radius:14px;max-width:560px;}
+  #fatal h2{margin:0 0 10px;font-size:17px;letter-spacing:.14em;color:#f4e9d2;}
+  #fatal p{margin:0;font-size:13px;line-height:1.7;color:var(--dim);}
+  #fatal pre{margin:12px 0 0;font-size:11.5px;line-height:1.6;color:#e0a0a0;white-space:pre-wrap;
+    max-height:38vh;overflow:auto;}
+
+  #credit{position:fixed;top:24px;right:24px;z-index:6;font-size:10.5px;letter-spacing:.18em;
+    color:rgba(159,176,196,.55);pointer-events:none;text-align:right;line-height:1.8;}
+
+  @media (max-width:720px){
+    #title{top:14px;left:14px;padding:10px 14px;}
+    #title h1{font-size:17px;letter-spacing:.16em;}
+    #title p{font-size:10px;}
+    #hint{display:none;}
+    #status{right:14px;bottom:96px;}
+    #seasons{bottom:16px;padding:5px;}
+    #seasons button{padding:9px 13px;font-size:12px;letter-spacing:.06em;}
+    #credit{display:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="title">
+  <h1>云顶山寺</h1>
+  <p>晨钟一响 · 雪松惊鸟</p>
+  <div class="rule"></div>
+</div>
+
+<div id="credit">3D 交互场景<br>WebGL · 单文件 HTML</div>
+
+<div id="seasons" role="group" aria-label="季节切换">
+  <button type="button" data-season="winter" class="active">雪景</button>
+  <span class="sep"></span>
+  <button type="button" data-season="spring">樱花</button>
+  <span class="sep"></span>
+  <button type="button" data-season="autumn">秋日红枫</button>
+</div>
+
+<div id="hint">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击铜钟敲响</div>
+
+<div id="status">
+  <div class="row" id="row-bell"><span class="dot"></span><span id="bell-label">点击铜钟</span></div>
+  <div class="row"><span id="season-label">当前：雪景</span></div>
+</div>
+
+<div id="tip">敲 钟</div>
+
+<div id="loading" class="overlay">
+  <div class="spinner"></div>
+  <div class="load-text">正在生成山间寺庙…</div>
+</div>
+
+<div id="fatal" class="overlay hidden">
+  <div class="panel">
+    <h2>无法启动 3D 场景</h2>
+    <p>当前浏览器未能创建 WebGL 上下文。请尝试更新浏览器、开启硬件加速，或改用 Chrome / Edge / Safari 最新版。</p>
+    <pre id="fatal-msg"></pre>
+  </div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>
